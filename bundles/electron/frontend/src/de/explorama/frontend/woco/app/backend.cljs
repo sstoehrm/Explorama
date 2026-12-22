@@ -1,7 +1,7 @@
 (ns de.explorama.frontend.woco.app.backend
-  (:require [cljs.reader :as edn]
-            [de.explorama.frontend.common.frontend-interface :as fi]
+  (:require [de.explorama.frontend.common.frontend-interface :as fi]
             [de.explorama.frontend.ui-base.utils.subs :refer [val-or-deref]]
+            [de.explorama.shared.common.transit :as transit]
             [re-frame.core :as re-frame]
             [taoensso.timbre :refer [error info trace]]))
 
@@ -25,7 +25,7 @@
            params)))
 
 (defn listen [e]
-  (let [event (edn/read-string e)]
+  (let [event (transit/read-str e)]
     (trace "Result from backend" {:event event})
     (when (vector? event)
       (re-frame/dispatch event))))
@@ -35,7 +35,7 @@
     (trace "Send to worker" {:event event})
     (try
       ((aget js/window "electronAPI" "sendToWorker")
-       (str event))
+       (transit/write-str event))
       (catch :default e
         (error e "Failed to send to worker" event))))) ;(select-keys event [:request-api :api]))))))
 

@@ -1,13 +1,13 @@
 (ns de.explorama.backend.frontend-api
-  (:require [taoensso.timbre :refer [error debug warn trace]]
-            [cljs.reader :as edn]))
+  (:require [de.explorama.shared.common.transit :as transit]
+            [taoensso.timbre :refer [error debug warn trace]]))
 
 (defonce ^:private api-routes (atom {}))
 
 (defn dispatch [[event-name :as event]]
   (trace "(webworker) Send" event-name)
   ((aget js/window "sendToUi")
-   (str event)))
+   (transit/write-str event)))
 
 (defn create! [& _]
   (debug "Created"))
@@ -67,7 +67,7 @@
               params)))
 
 (defn- request-listener [e]
-  (let [[event :as request] (edn/read-string e)
+  (let [[event :as request] (transit/read-str e)
         route-fn (get @api-routes event)]
     (trace "(webworker) message received with action" event (meta route-fn))
     (cond (fn? route-fn)
