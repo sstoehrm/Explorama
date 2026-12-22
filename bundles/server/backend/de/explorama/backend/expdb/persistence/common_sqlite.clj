@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.jdbc :as jdbc]
             [clojure.string :as str]
+            [de.explorama.backend.expdb.persistence.value-codec :as value-codec]
             [taoensso.timbre :refer [error]])
   (:import [java.sql Connection ResultSet Statement]))
 
@@ -21,7 +22,7 @@
       (if (.next result-set)
         (recur (conj result
                      [(edn/read-string (.getString result-set "key"))
-                      (edn/read-string (.getString result-set "value"))]))
+                      (value-codec/decode (.getString result-set "value"))]))
         (into {} result)))
     []))
 
@@ -67,7 +68,7 @@
             ^Statement dbstm (jdbc/prepare-statement db stm)
             _ (doseq [[entry-key entry-value] data]
                 (.setString dbstm 1 (pr-str entry-key))
-                (.setString dbstm 2 (pr-str entry-value))
+                (.setString dbstm 2 (value-codec/encode entry-value))
                 (.executeUpdate dbstm))
             result (.commit db)]
         (.commit db)
@@ -87,7 +88,7 @@
             ^Statement dbstm (jdbc/prepare-statement db stm)
             _ (doseq [[entry-key entry-value] data]
                 (.setString dbstm 1 (pr-str entry-key))
-                (.setString dbstm 2 (pr-str entry-value))
+                (.setString dbstm 2 (value-codec/encode entry-value))
                 (.executeUpdate dbstm))
             result (.commit db)]
         result)

@@ -3,6 +3,7 @@
             [de.explorama.backend.electron.config :refer [app-data-path]]
             [de.explorama.backend.electron.file :refer [add-to-path]]
             [de.explorama.backend.expdb.persistence.common-sqlite :refer [create-db db-close db-del+ db-drop-table db-get+ db-set+ dump set-dump table-name]]
+            [de.explorama.backend.expdb.persistence.value-codec :as value-codec]
             [de.explorama.backend.expdb.persistence.simple :as itf]))
 
 (def ^:private db-key (add-to-path app-data-path
@@ -53,7 +54,7 @@
               result (into {}
                            (map (fn [entry]
                                   [(edn/read-string (aget entry "key"))
-                                   (edn/read-string (aget entry "value"))]))
+                                   (value-codec/decode (aget entry "value"))]))
                            result)]
           result)
         (catch :default e

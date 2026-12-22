@@ -2,6 +2,7 @@
   (:require ["better-sqlite3" :as database]
             [clojure.string :as str]
             [clojure.edn :as edn]
+            [de.explorama.backend.expdb.persistence.value-codec :as value-codec]
             [taoensso.timbre :refer [error debug]]))
 
 (defn table-name [schema]
@@ -40,7 +41,7 @@
             result (into {}
                          (map (fn [entry]
                                 [(edn/read-string (aget entry "key"))
-                                 (edn/read-string (aget entry "value"))]))
+                                 (value-codec/decode (aget entry "value"))]))
                          result)]
         result)
       (catch :default e
@@ -60,7 +61,7 @@
                                                      (.run dbstm value-set)))))
             result (insert-multi (clj->js (map (fn [[entry-key entry-value]]
                                                  #js{"key" (pr-str entry-key)
-                                                     "value" (pr-str entry-value)})
+                                                     "value" (value-codec/encode entry-value)})
                                                data)))]
         result)
       (catch :default e
@@ -80,7 +81,7 @@
                                                      (.run dbstm value-set)))))
             data (clj->js (map (fn [[entry-key entry-value]]
                                  #js{"key" (pr-str entry-key)
-                                     "value" (pr-str entry-value)})
+                                     "value" (value-codec/encode entry-value)})
                                data))
             result (insert-multi data)]
         result)
@@ -100,7 +101,7 @@
             result (into {}
                          (map (fn [entry]
                                 [(edn/read-string (aget entry "key"))
-                                 (edn/read-string (aget entry "value"))]))
+                                 (value-codec/decode (aget entry "value"))]))
                          result)]
         result)
       (catch :default e

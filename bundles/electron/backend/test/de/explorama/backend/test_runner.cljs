@@ -35,6 +35,7 @@
                         [de.explorama.backend.expdb.suggestions-test]
                         [de.explorama.backend.expdb.simple-db-test]
                         [de.explorama.backend.expdb.persistence.backend-simple-test]
+                        [de.explorama.backend.expdb.persistence.common-sqlite-test]
                         [de.explorama.backend.frontend-api-test]
                         [de.explorama.backend.expdb.db-api-test]
                         [de.explorama.backend.indicator.calculate-test]
