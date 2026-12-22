@@ -22,6 +22,7 @@
         expound/expound {:mvn/version "0.9.0"}
 
         ;; Client-side
+        com.cognitect/transit-cljs {:mvn/version "0.8.280"}
         metosin/malli {:mvn/version "0.12.0"}
         org.clojure/math.combinatorics {:mvn/version "0.2.0"}
 

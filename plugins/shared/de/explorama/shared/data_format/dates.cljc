@@ -2,12 +2,6 @@
   (:require [de.explorama.shared.common.unification.time :as time]
             [de.explorama.shared.data-format.filter-functions :as ff]))
 
-(def date-keys [::type ::full-date
-                ::week
-                ::weekday
-                ::year ::month ::day
-                ::hours ::minutes ::seconds])
-
 (defn- to-int [s]
   (try
     (cond
