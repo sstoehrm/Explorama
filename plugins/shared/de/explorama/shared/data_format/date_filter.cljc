@@ -10,16 +10,6 @@
   (or (nil? filter-def)
       (#{[:and] [:or]} filter-def)))
 
-(defn expand
-  [instance m]
-  (if-let [d-str (ff/get instance m "date")]
-    (ff/merge instance m (dates/parse d-str))
-    m))
-
-(defn compress
-  [instance m]
-  (ff/dissoc instance m dates/date-keys))
-
 (def date-keys #{::dates/week ::dates/weekday ::dates/year ::dates/month ::dates/full-date})
 
 (defn filter-contains-date? [f]
@@ -28,35 +18,33 @@
     (some filter-contains-date?
           (rest f))))
 
-(defn group-by-data
-  "Expanding data and then filter"
-  [instance f ms]
-  (if (filter-contains-date? f)
-    ;; expand and compress only when there are dates
-    (as-> ms $
-      (ff/map instance (partial expand instance) $)
-      (filter/group-by-data instance f $)
-      ((fn [data]
-         (as-> {} $
-           (ff/assoc instance $ true (ff/mapv instance
-                                              (partial compress instance)
-                                              (ff/get instance data true)))
-           (ff/assoc instance $ false (ff/mapv instance
-                                               (partial compress instance)
-                                               (ff/get instance data false)))))
-       $))
-    (filter/group-by-data instance f ms)))
+(defn- date-check
+  "Every date prop derives from the event's date string alone, so the result is computed once per distinct string."
+  [instance date-filter]
+  (let [check-parsed (filter/compile-filter ff/default-impl date-filter)
+        check-undated (filter/compile-filter instance date-filter)
+        results (volatile! {})]
+    (fn [data]
+      (if-let [date-str (ff/get instance data "date")]
+        (let [known (get @results date-str)]
+          (if (nil? known)
+            (let [result (check-parsed (dates/parse date-str))]
+              (vswap! results assoc date-str result)
+              result)
+            known))
+        (check-undated data)))))
 
-(defn filter-data
-  "Expanding data and then filter"
-  [instance f ms]
-  (if (filter-contains-date? f)
-    ;; expand and compress only when there are dates
-    (as-> ms $
-      (ff/map instance (partial expand instance) $)
-      (filter/filter-data instance f $)
-      (ff/mapv instance (partial compress instance) $))
-    (filter/filter-data instance f ms)))
+(defn- compile-dates [instance f]
+  (cond
+    (and (map? f) (filter-contains-date? f)) (date-check instance f)
+    (sequential? f) (mapv (partial compile-dates instance) f)
+    :else f))
+
+(defn group-by-data [instance f ms]
+  (filter/group-by-data instance (compile-dates instance f) ms))
+
+(defn filter-data [instance f ms]
+  (filter/filter-data instance (compile-dates instance f) ms))
 
 (defn group-by-data-api
   ([filter-def coll instance]
@@ -78,9 +66,6 @@
    Returns true/false."
   [filter-def datapoint & [instance]]
   (let [instance (or instance ff/default-impl)]
-    (cond
-      (transparent? filter-def) true
-      (filter-contains-date? filter-def) (->> datapoint
-                                              (expand instance)
-                                              (filter/check-datapoint instance filter-def))
-      :else (filter/check-datapoint instance filter-def datapoint))))
+    (if (transparent? filter-def)
+      true
+      (filter/check-datapoint instance (compile-dates instance filter-def) datapoint))))

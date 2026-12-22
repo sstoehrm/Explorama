@@ -279,3 +279,19 @@
              (f/negate [:or
                         #::f{:op := :prop "c" :value "test1"}
                         #::f{:op := :prop "c" :value "test2"}])))))
+
+(t/deftest in-filter-accepts-any-collection
+  (let [single {"a" "x"}
+        multi {"a" ["y" "z"]}
+        missing {}
+        events [single multi missing]
+        filter-by (fn [op value]
+                    (sut/filter-data ff/default-impl #::f{:op op :prop "a" :value value} events))]
+    (doseq [values [["x" "z"] '("x" "z") #{"x" "z"}]]
+      (t/is (= [single multi] (filter-by :in values)))
+      (t/is (= [missing] (filter-by :not-in values))))
+    (t/is (= [single missing] (filter-by :not-in ["y"])))
+    (t/is (= [missing] (filter-by :in [nil])))
+    (t/is (= [] (filter-by :in [])))
+    (t/is (= [] (filter-by :in nil)))
+    (t/is (= events (filter-by :not-in [])))))

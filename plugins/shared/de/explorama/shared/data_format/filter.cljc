@@ -117,9 +117,10 @@
                   date-filter? (date-op instance op)
                   number-filter? (number-op op)
                   :else (standard-op op))
-        pred-val (if (and val date-filter?)
-                   (dates/parse val)
-                   val)
+        pred-val (cond
+                   (and val date-filter?) (dates/parse val)
+                   (and (#{:in :not-in} op) (coll? val)) (set val)
+                   :else val)
         coll-fn (if (#{:= :in :has :non-empty} op)
                   ff/some
                   ff/every?)]
@@ -147,7 +148,7 @@
         (filter-op? filter-node) (apply merge-operation-function filter-node)
         :else filter-node))
 
-(defn- compile-filter
+(defn compile-filter
   [instance filter-definition]
   (walk/postwalk (partial compile* instance) filter-definition))
 

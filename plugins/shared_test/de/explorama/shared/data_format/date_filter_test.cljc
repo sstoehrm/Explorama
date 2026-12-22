@@ -320,3 +320,23 @@
   (t/is (= 3 (get (dates/parse "2014-02-03T10:20:30.500") ::dates/day)))
   (t/is (= 10 (get (dates/parse "2014-02-03T10:20:30.500") ::dates/hours)))
   (t/is (= "1" (dates/transform-week "2012-ab-05"))))
+
+(t/deftest date-strings-are-parsed-once-per-filter-run
+  (let [parsed (atom [])
+        parse dates/parse
+        events (mapcat (fn [date] (repeat 5 {"date" date})) ["2012" "2014-01-23" "2015-03"])]
+    (with-redefs [dates/parse (fn [s] (swap! parsed conj s) (parse s))]
+      (t/is (= 5 (count (filter-by #::f{:op := :prop ::dates/month :value 3} events)))))
+    (t/is (= ["2012" "2014-01-23" "2015-03"] @parsed))))
+
+(t/deftest date-filter-keeps-events-untouched
+  (let [event (with-meta {"date" "2014-01-23" "a" 1} {:source :test})
+        [result] (filter-by [:and #::f{:op := :prop ::dates/year :value 2014} #::f{:op := :prop "a" :value 1}] [event])]
+    (t/is (identical? event result))))
+
+(t/deftest check-datapoint-returns-booleans
+  (let [year-filter [:and #::f{:op := :prop ::dates/year :value 2014}]]
+    (t/is (true? (sut/check-datapoint [:and] {"date" "2014"})))
+    (t/is (true? (sut/check-datapoint year-filter {"date" "2014"})))
+    (t/is (false? (sut/check-datapoint year-filter {"date" "2015"})))
+    (t/is (false? (sut/check-datapoint year-filter {"a" 1})))))
