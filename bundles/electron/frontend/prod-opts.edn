@@ -6,6 +6,8 @@
  :bundle-cmd {:none ["npx" "webpack" "--mode=production" "./target/prod/js/out/main.js" "-o" "../../../dist/electron/prepared/public/js"]
               :default ["npx" "webpack" "--mode=production" "./target/prod/js/out/main.js" "-o" "../../../dist/electron/prepared/public/js"]}
  :infer-externs true
+ :browser-repl false
  :closure-defines {goog.DEBUG false
+                   cljs.core/*global* "window"
                    de.explorama.shared.woco.config/DEFAULT_LOG_LEVEL "info"
                    de.explorama.shared.woco.config/RUNTIME_MODE "prod"}}

@@ -1,8 +1,9 @@
 #!/bin/bash
 # Boot-verifies the packaged electron app: launches it under xvfb-run with a
-# scratch $HOME, polls until the main process and the worker window are
-# provably up (sqlite files created, no error markers in the log), then
-# tears the process tree down. Exits 0 only on a clean boot.
+# scratch $HOME, polls until the main process, the worker window and the UI
+# window are provably up (sqlite files created, UI connected to the worker, no
+# error markers in the log), then tears the process tree down. Exits 0 only on
+# a clean boot.
 #
 # Usage:
 #   bash verify-boot.sh                                  # tests dist/electron/prepared/
@@ -78,6 +79,10 @@ fi
 
 XVFB_PID=""
 
+# Renderer console output only reaches the log with --enable-logging. Without
+# --ozone-platform=x11 electron picks the host's Wayland session over xvfb.
+CHROMIUM_FLAGS="--enable-logging=stderr --ozone-platform=x11"
+
 cleanup() {
   # Kill everything in the process group we launched (setsid makes the
   # xvfb-run process its own group leader, so its pid IS the pgid; Xvfb and
@@ -108,17 +113,19 @@ if [ -n "$APP" ]; then
   (
     cd "$(dirname "$APP")"
     export TMPDIR="$APPIMAGE_TMPDIR"
-    exec setsid xvfb-run -a -f "$SCRATCH_HOME/.Xauthority" "$APP" --appimage-extract-and-run --no-sandbox --disable-gpu
+    exec setsid xvfb-run -a -f "$SCRATCH_HOME/.Xauthority" "$APP" --appimage-extract-and-run --no-sandbox --disable-gpu $CHROMIUM_FLAGS
   ) >> "$LOG" 2>&1 &
 else
   (
     cd "$PREPARED"
-    exec setsid xvfb-run -a -f "$SCRATCH_HOME/.Xauthority" "$ELECTRON_BIN" --no-sandbox --disable-gpu .
+    exec setsid xvfb-run -a -f "$SCRATCH_HOME/.Xauthority" "$ELECTRON_BIN" --no-sandbox --disable-gpu $CHROMIUM_FLAGS .
   ) >> "$LOG" 2>&1 &
 fi
 XVFB_PID=$!
 
 ERROR_PATTERN='uncaught exception|javascript error|cannot find module|err_file_not_found|renderer process crashed'
+# Logged by _preloadUI.js once the UI app has registered its worker handler.
+UI_READY_MARKER='[worker communication port] initialized'
 
 DEADLINE=$((SECONDS + 90))
 RESULT=""
@@ -135,7 +142,7 @@ while [ "$SECONDS" -lt "$DEADLINE" ]; do
     fi
   fi
 
-  if [ "$SQLITE_FOUND" -eq 1 ] && [ -s "$LOG" ]; then
+  if [ "$SQLITE_FOUND" -eq 1 ] && grep -qF "$UI_READY_MARKER" "$LOG"; then
     if kill -0 "$XVFB_PID" 2>/dev/null; then
       RESULT="pass"
       break
@@ -164,7 +171,7 @@ echo "--- app-data dir ---"
 ls -la "$APP_DATA_DIR" 2>&1 || echo "(app-data dir not found: $APP_DATA_DIR)"
 
 if [ "$RESULT" = "pass" ]; then
-  echo "verify-boot: PASS -- main+worker booted, sqlite present under $APP_DATA_DIR, no error markers in $LOG"
+  echo "verify-boot: PASS -- main+worker+UI booted, sqlite present under $APP_DATA_DIR, no error markers in $LOG"
   exit 0
 else
   echo "verify-boot: FAIL ($RESULT) -- see $LOG" >&2
